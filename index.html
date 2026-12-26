@@ -467,7 +467,7 @@
   const DIFF_KEY = 'sudoku_diff';
   const BEST_MOVES_PREFIX = 'sudoku_best_moves_';
 
-  function updateMovesDisplay() { movesEl.textContent = '🔢 Movimientos: ' + moves; }
+  function updateMovesDisplay() { movesEl.textContent = 'Movimientos: ' + moves; }
 
   function getHoles() {
    const v = parseInt(difficultyEl.value, 10);
@@ -588,10 +588,8 @@
    const el = boardEl.querySelector(`.cell[data-r="${r}"][data-c="${c}"]`);
    if (el.classList.contains('fixed')) return;
 
-   // No contar como movimiento si el valor no cambia
    if (puzzle[r][c] === n) return;
 
-   // Contar movimiento (colocar o borrar en celda no fija)
    moves++;
    updateMovesDisplay();
 
