@@ -2,15 +2,17 @@
 <html lang="es">
 
 <head>
-<meta charset="UTF-8">
-<meta name="viewport" content="width=device-width, initial-scale=1.0">
-<title>Sudoku</title>
-<link rel="icon" type="image/png" href="icon-192.png">
-<link rel="manifest" href="manifest.json">
-<link rel="preconnect" href="https://fonts.googleapis.com">
-<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link href="https://fonts.googleapis.com/css2?family=Ubuntu:ital,wght@0,300;0,400;0,500;0,700;1,300;1,400;1,500;1,700&display=swap" rel="stylesheet">
-<meta name="theme-color" content="#1e3c72">
+ <meta charset="UTF-8">
+ <meta name="viewport" content="width=device-width, initial-scale=1.0">
+ <title>Sudoku</title>
+ <link rel="icon" type="image/png" href="icon-192.png">
+ <link rel="manifest" href="manifest.json">
+ <link rel="preconnect" href="https://fonts.googleapis.com">
+ <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+ <link
+  href="https://fonts.googleapis.com/css2?family=Ubuntu:ital,wght@0,300;0,400;0,500;0,700;1,300;1,400;1,500;1,700&display=swap"
+  rel="stylesheet">
+ <meta name="theme-color" content="#1e3c72">
  <style>
   * {
    box-sizing: border-box;
@@ -31,7 +33,7 @@
   }
 
   h1 {
-   margin-bottom: 20px;
+   margin-bottom: 10px;
    font-weight: 300;
    letter-spacing: 2px;
   }
@@ -45,7 +47,7 @@
    font-size: 15px;
   }
 
-  #timer {
+  #moves {
    background: rgba(255, 255, 255, 0.15);
    padding: 6px 14px;
    border-radius: 20px;
@@ -307,8 +309,8 @@
  <h1>SUDOKU</h1>
 
  <div id="topbar">
-  <div id="timer">⏱ 00:00</div>
-  <div id="best">🏆 Mejor: --:--</div>
+  <div id="moves">Movimientos: 0</div>
+  <div id="best">🏆 Mejor: --</div>
  </div>
 
  <div id="board"></div>
@@ -332,7 +334,7 @@
 
   <button id="newGame">Nuevo juego</button>
   <button id="check">Comprobar</button>
-  <button id="resetTimer">Reiniciar reloj</button>
+  <button id="resetMoves">Reiniciar movimientos</button>
   <button id="clearSave">Borrar guardado</button>
 
  </div>
@@ -448,7 +450,7 @@
   const boardEl = document.getElementById('board');
   const padEl = document.getElementById('pad');
   const msgEl = document.getElementById('msg');
-  const timerEl = document.getElementById('timer');
+  const movesEl = document.getElementById('moves');
   const bestEl = document.getElementById('best');
   const difficultyEl = document.getElementById('difficulty');
   const difficultyBtn = document.getElementById('difficultyBtn');
@@ -459,47 +461,30 @@
   let puzzle = [];
   let selected = null;
   let won = false;
+  let moves = 0;
 
-  let startTime = 0, elapsed = 0, timerId = null, running = false;
-  const BEST_KEY = 'sudoku_best_time';
   const SAVE_KEY = 'sudoku_save_v1';
   const DIFF_KEY = 'sudoku_diff';
+  const BEST_MOVES_PREFIX = 'sudoku_best_moves_';
 
-  function formatTime(ms) {
-   const total = Math.floor(ms / 1000);
-   const m = String(Math.floor(total / 60)).padStart(2, '0');
-   const s = String(total % 60).padStart(2, '0');
-   return `${m}:${s}`;
+  function updateMovesDisplay() { movesEl.textContent = '🔢 Movimientos: ' + moves; }
+
+  function getHoles() {
+   const v = parseInt(difficultyEl.value, 10);
+   return isNaN(v) ? 48 : v;
   }
-  function updateTimerDisplay() { timerEl.textContent = '⏱ ' + formatTime(elapsed); }
-  function startTimer() {
-   if (running) return;
-   running = true;
-   startTime = performance.now() - elapsed;
-   timerId = setInterval(() => { elapsed = performance.now() - startTime; updateTimerDisplay(); }, 200);
-  }
-  function stopTimer() {
-   if (!running) return;
-   running = false;
-   clearInterval(timerId);
-   timerId = null;
-   elapsed = performance.now() - startTime;
-   updateTimerDisplay();
-  }
-  function resetTimer() {
-   stopTimer(); elapsed = 0; updateTimerDisplay();
-   if (!won) startTimer();
-   saveGame();
-  }
+  function bestKeyForCurrentDiff() { return BEST_MOVES_PREFIX + getHoles(); }
+
   function loadBest() {
-   const saved = localStorage.getItem(BEST_KEY);
-   bestEl.textContent = saved ? '🏆 Mejor: ' + formatTime(+saved) : '🏆 Mejor: --:--';
+   const saved = localStorage.getItem(bestKeyForCurrentDiff());
+   bestEl.textContent = saved ? '🏆 Mejor: ' + saved + ' mov.' : '🏆 Mejor: --';
   }
-  function saveBestIfNeeded(finalMs) {
-   const saved = localStorage.getItem(BEST_KEY);
+  function saveBestIfNeeded(finalMoves) {
+   const key = bestKeyForCurrentDiff();
+   const saved = localStorage.getItem(key);
    const prev = saved ? +saved : Infinity;
-   if (finalMs < prev) {
-    localStorage.setItem(BEST_KEY, finalMs);
+   if (finalMoves < prev) {
+    localStorage.setItem(key, finalMoves);
     loadBest();
     return true;
    }
@@ -508,7 +493,7 @@
 
   function saveGame() {
    try {
-    const data = { solution, puzzle, selected, elapsed, won, savedAt: Date.now() };
+    const data = { solution, puzzle, selected, moves, won, savedAt: Date.now() };
     localStorage.setItem(SAVE_KEY, JSON.stringify(data));
    } catch (e) { console.warn('Error al guardar:', e); }
   }
@@ -519,12 +504,11 @@
     const data = JSON.parse(raw);
     if (!data.solution || !data.puzzle) return false;
     solution = data.solution; puzzle = data.puzzle;
-    selected = data.selected || null; elapsed = data.elapsed || 0; won = !!data.won;
-    renderBoard(); updateTimerDisplay();
+    selected = data.selected || null; moves = data.moves || 0; won = !!data.won;
+    renderBoard(); updateMovesDisplay();
     if (selected) applyHighlights();
     updatePadButtons();
     if (won) { msgEl.textContent = '✅ Partida ya completada'; msgEl.style.color = '#a5d6a7'; }
-    else { startTimer(); }
     return true;
    } catch (e) { return false; }
   }
@@ -599,11 +583,17 @@
 
   function placeNumber(n) {
    if (!selected || won) return;
-   if (!running) startTimer();
 
    const { r, c } = selected;
    const el = boardEl.querySelector(`.cell[data-r="${r}"][data-c="${c}"]`);
    if (el.classList.contains('fixed')) return;
+
+   // No contar como movimiento si el valor no cambia
+   if (puzzle[r][c] === n) return;
+
+   // Contar movimiento (colocar o borrar en celda no fija)
+   moves++;
+   updateMovesDisplay();
 
    puzzle[r][c] = n;
    el.textContent = n === 0 ? '' : n;
@@ -681,15 +671,13 @@
    for (let r = 0; r < 9; r++) for (let c = 0; c < 9; c++) if (puzzle[r][c] !== solution[r][c]) return;
 
    won = true;
-   stopTimer();
-   const isRecord = saveBestIfNeeded(Math.floor(elapsed));
-   const tiempo = formatTime(elapsed);
+   const isRecord = saveBestIfNeeded(moves);
 
    if (isRecord) {
-    msgEl.textContent = `🎉 ¡Récord! Resuelto en ${tiempo}. Reiniciando...`;
+    msgEl.textContent = `🎉 ¡Récord! Resuelto en ${moves} movimientos. Reiniciando...`;
     msgEl.classList.add('record');
    } else {
-    msgEl.textContent = `🎉 ¡Felicidades! Lo resolviste en ${tiempo}. Reiniciando...`;
+    msgEl.textContent = `🎉 ¡Felicidades! Lo resolviste en ${moves} movimientos. Reiniciando...`;
     msgEl.classList.remove('record');
    }
    msgEl.style.color = isRecord ? '' : '#a5d6a7';
@@ -716,9 +704,10 @@
    applyHighlights();
   }
 
-  function getHoles() {
-   const v = parseInt(difficultyEl.value, 10);
-   return isNaN(v) ? 48 : v;
+  function resetMovesCounter() {
+   moves = 0;
+   updateMovesDisplay();
+   saveGame();
   }
 
   function newGame() {
@@ -728,13 +717,13 @@
    setTimeout(() => {
     solution = generateFullBoard();
     puzzle = makePuzzleUnique(solution, getHoles());
-    selected = null; won = false;
+    selected = null; won = false; moves = 0;
     msgEl.textContent = ''; msgEl.classList.remove('record'); msgEl.style.color = '';
     boardEl.innerHTML = '';
     renderBoard();
+    updateMovesDisplay();
     updatePadButtons();
-
-    stopTimer(); elapsed = 0; updateTimerDisplay(); startTimer();
+    loadBest();
     saveGame();
    }, 20);
   }
@@ -753,7 +742,7 @@
 
   document.getElementById('newGame').addEventListener('click', newGame);
   document.getElementById('check').addEventListener('click', checkErrors);
-  document.getElementById('resetTimer').addEventListener('click', resetTimer);
+  document.getElementById('resetMoves').addEventListener('click', resetMovesCounter);
   document.getElementById('clearSave').addEventListener('click', clearSave);
 
   document.addEventListener('keydown', e => {
@@ -780,6 +769,7 @@
 
   difficultyEl.addEventListener('change', () => {
    localStorage.setItem(DIFF_KEY, difficultyEl.value);
+   loadBest();
    if (confirm('¿Empezar una partida nueva con esta dificultad?')) newGame();
   });
 
